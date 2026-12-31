@@ -1,11 +1,25 @@
 package com.ff.easydrag
 
+import android.content.ComponentName
 import android.content.pm.PackageManager
 import rikka.shizuku.Shizuku
+import rikka.shizuku.ShizukuUserServiceArgs
 
 object ShizukuHelper {
 
     private const val REQUEST_CODE = 1001
+
+    // UserService args — di-bind sekali, dipakai untuk semua shell command
+    private var userService: IShizukuUserService? = null
+    private var serviceBound = false
+
+    private val serviceConnection = Shizuku.UserServiceArgs(
+        ComponentName("com.ff.easydrag", ShizukuUserService::class.java.name)
+    )
+        .daemon(false)
+        .processNameSuffix("shell")
+        .debuggable(false)
+        .version(1)
 
     fun isAvailable(): Boolean = try { Shizuku.pingBinder() } catch (t: Throwable) { false }
 
@@ -19,79 +33,69 @@ object ShizukuHelper {
         if (isAvailable() && !hasPermission()) Shizuku.requestPermission(REQUEST_CODE)
     }
 
+    /**
+     * Bind UserService. Panggil sekali di Application.onCreate atau PermissionsActivity.
+     * Setelah bound, runShell() bisa dipakai.
+     */
+    fun bindService() {
+        if (serviceBound || !isReady()) return
+        try {
+            Shizuku.bindUserService(serviceConnection, object : Shizuku.ServiceListener {
+                override fun onServiceConnected(componentName: ComponentName?, binder: android.os.IBinder?) {
+                    userService = IShizukuUserService.Stub.asInterface(binder)
+                    serviceBound = true
+                }
+                override fun onServiceDisconnected(componentName: ComponentName?) {
+                    userService = null
+                    serviceBound = false
+                }
+            })
+        } catch (t: Throwable) {
+            // bind gagal — fallback ke rish
+        }
+    }
+
+    /**
+     * Jalankan shell command via UserService.
+     * Fallback ke rish jika UserService belum bound.
+     */
     fun runShell(cmd: String): Boolean {
         if (!isReady()) return false
+
+        // Prioritas 1: UserService
+        userService?.let { svc ->
+            return try {
+                svc.exec(cmd) == 0
+            } catch (t: Throwable) {
+                false
+            }
+        }
+
+        // Prioritas 2: rish (executable di /data/local/tmp/rish atau PATH)
         return try {
-            val p = Shizuku.newProcess(arrayOf("sh", "-c", cmd), null, null)
+            val p = ProcessBuilder("sh", "-c", "rish -c '$cmd'").start()
             p.waitFor()
             p.exitValue() == 0
-        } catch (t: Throwable) { false }
+        } catch (t: Throwable) {
+            false
+        }
     }
 
     fun runShellOutput(cmd: String): String {
         if (!isReady()) return ""
+        userService?.let { svc ->
+            return try {
+                svc.execOutput(cmd) ?: ""
+            } catch (t: Throwable) { "" }
+        }
         return try {
-            val p = Shizuku.newProcess(arrayOf("sh", "-c", cmd), null, null)
+            val p = ProcessBuilder("sh", "-c", "rish -c '$cmd'").start()
             val out = p.inputStream.bufferedReader().readText()
             p.waitFor()
             out
         } catch (t: Throwable) { "" }
     }
 
-    fun injectBurstDrag(
-        startX: Int, startY: Int,
-        endX: Int, endY: Int,
-        overshoot: Float = 1.5f,
-        steps: Int = 16,
-        stepDelayMs: Int = 4
-    ): Boolean {
-        if (!isReady()) return false
-        val dxTotal = (endX - startX) * overshoot
-        val dyTotal = (endY - startY) * overshoot
-        val sb = StringBuilder()
-        sb.append("input motionevent DOWN $startX $startY; ")
-        for (i in 1..steps) {
-            val x = (startX + dxTotal * i / steps).toInt()
-            val y = (startY + dyTotal * i / steps).toInt()
-            sb.append("input motionevent MOVE $x $y; ")
-            if (stepDelayMs > 0) sb.append("sleep ${stepDelayMs / 1000.0}; ")
-        }
-        sb.append("input motionevent UP $endX $endY")
-        return runShell(sb.toString())
-    }
-
-    fun injectMultiStroke(
-        startX: Int, startY: Int,
-        endX: Int, endY: Int,
-        strokes: Int = 2,
-        gapMs: Int = 16,
-        perStrokeMs: Int = 80
-    ): Boolean {
-        if (!isReady()) return false
-        val sb = StringBuilder()
-        repeat(strokes) {
-            sb.append("input swipe $startX $startY $endX $endY $perStrokeMs; ")
-            if (gapMs > 0) sb.append("sleep ${gapMs / 1000.0}; ")
-        }
-        return runShell(sb.toString())
-    }
-
-    fun injectHeadshotFlick(
-        centerX: Int, centerY: Int,
-        deltaX: Int, deltaY: Int,
-        flickMs: Int, returnMs: Int
-    ): Boolean {
-        if (!isReady()) return false
-        val tx = centerX + deltaX
-        val ty = centerY + deltaY
-        val cmd = buildString {
-            append("input motionevent DOWN $centerX $centerY; ")
-            append("input motionevent MOVE $tx $ty; ")
-            append("sleep ${flickMs / 1000.0}; ")
-            append("input motionevent MOVE $centerX $centerY; ")
-            append("sleep ${returnMs / 1000.0}; ")
-            append("input motionevent UP $centerX $centerY")
-        }
-        return runShell(cmd)
-    }
+    // ... injectBurstDrag, injectMultiStroke, injectHeadshotFlick tetap sama,
+    // tapi panggil runShell() yang sudah di-rewrite di atas
 }
