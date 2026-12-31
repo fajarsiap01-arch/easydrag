@@ -1,0 +1,175 @@
+name: Build FF Easy Drag APK
+
+on:
+  push:
+    branches: [ main, master ]
+    paths-ignore:
+      - '**.md'
+      - '.gitignore'
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Build type'
+        required: false
+        default: 'debug'
+        type: choice
+        options:
+          - debug
+          - release
+          - both
+
+env:
+  JAVA_VERSION: '17'
+  GRADLE_VERSION: '8.5'
+  ANDROID_COMPILE_SDK: '34'
+  ANDROID_BUILD_TOOLS: '34.0.0'
+  GRADLE_OPTS: '-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8'
+
+jobs:
+  build:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: 'gradle'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34'
+          cmdline-tools-version: 'latest'
+
+      - name: Accept Android licenses
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "build-tools;${ANDROID_BUILD_TOOLS}" || true
+
+      - name: Setup Gradle ${{ env.GRADLE_VERSION }}
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          validate-wrappers: false
+
+      - name: Ensure Gradle wrapper
+        run: |
+          set -e
+          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+            echo "gradle-wrapper.jar missing, generating..."
+            mkdir -p gradle/wrapper
+            if command -v gradle >/dev/null 2>&1; then
+              gradle wrapper --gradle-version "${{ env.GRADLE_VERSION }}" --distribution-type bin
+            else
+              curl -fsSL -o gradle/wrapper/gradle-wrapper.jar \
+                "https://raw.githubusercontent.com/gradle/gradle/v${GRADLE_VERSION}/gradle/wrapper/gradle-wrapper.jar"
+            fi
+          fi
+          if [ ! -f gradlew ]; then
+            echo "gradlew missing, downloading..."
+            curl -fsSL -o gradlew \
+              "https://raw.githubusercontent.com/gradle/gradle/v${GRADLE_VERSION}/gradlew"
+          fi
+          chmod +x gradlew
+          ls -la gradlew gradle/wrapper/ || true
+
+      - name: Verify Gradle
+        run: ./gradlew --version
+
+      - name: Clean build cache
+        run: ./gradlew clean --no-daemon
+
+      - name: Build Debug APK
+        if: ${{ github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == 'both' || github.event.inputs.build_type == '' }}
+        run: |
+          ./gradlew :app:assembleDebug \
+            --no-daemon \
+            --stacktrace \
+            --info \
+            -Pandroid.injected.signing.store.file="" \
+            -Pandroid.injected.signing.store.password="" \
+            -Pandroid.injected.signing.key.alias="" \
+            -Pandroid.injected.signing.key.password=""
+
+      - name: Build Release APK (unsigned)
+        if: ${{ github.event.inputs.build_type == 'release' || github.event.inputs.build_type == 'both' }}
+        run: |
+          ./gradlew :app:assembleRelease \
+            --no-daemon \
+            --stacktrace
+
+      - name: List APK outputs
+        run: |
+          echo "=== Debug APK ==="
+          find app/build/outputs/apk/debug -type f -name '*.apk' 2>/dev/null || echo "none"
+          echo "=== Release APK ==="
+          find app/build/outputs/apk/release -type f -name '*.apk' 2>/dev/null || echo "none"
+
+      - name: Upload Debug APK
+        if: ${{ github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == 'both' || github.event.inputs.build_type == '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: FF-EasyDrag-debug-${{ github.sha }}
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Release APK
+        if: ${{ github.event.inputs.build_type == 'release' || github.event.inputs.build_type == 'both' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: FF-EasyDrag-release-${{ github.sha }}
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload mapping (release)
+        if: ${{ github.event.inputs.build_type == 'release' || github.event.inputs.build_type == 'both' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: FF-EasyDrag-mapping-${{ github.sha }}
+          path: app/build/outputs/mapping/release/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload Gradle build report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-error-report-${{ github.sha }}
+          path: |
+            app/build/reports/
+            build/reports/
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Build summary
+        if: always()
+        run: |
+          echo "## Build Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Commit**: ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Branch**: ${{ github.ref_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **JDK**: ${{ env.JAVA_VERSION }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Gradle**: ${{ env.GRADLE_VERSION }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Build Type**: ${{ github.event.inputs.build_type || 'debug' }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          APK=$(find app/build/outputs/apk -type f -name '*.apk' 2>/dev/null | head -1)
+          if [ -n "$APK" ]; then
+            SIZE=$(du -h "$APK" | cut -f1)
+            echo "- **APK**: \`$APK\` ($SIZE)" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "- **APK**: none" >> $GITHUB_STEP_SUMMARY
+          fi
