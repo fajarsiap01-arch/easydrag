@@ -44,7 +44,6 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: ${{ env.JAVA_VERSION }}
-          cache: 'gradle'
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
@@ -61,40 +60,19 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: ${{ env.GRADLE_VERSION }}
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          cache-disabled: true
           validate-wrappers: false
 
-      - name: Ensure Gradle wrapper
-        run: |
-          set -e
-          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
-            echo "gradle-wrapper.jar missing, generating..."
-            mkdir -p gradle/wrapper
-            if command -v gradle >/dev/null 2>&1; then
-              gradle wrapper --gradle-version "${{ env.GRADLE_VERSION }}" --distribution-type bin
-            else
-              curl -fsSL -o gradle/wrapper/gradle-wrapper.jar \
-                "https://raw.githubusercontent.com/gradle/gradle/v${GRADLE_VERSION}/gradle/wrapper/gradle-wrapper.jar"
-            fi
-          fi
-          if [ ! -f gradlew ]; then
-            echo "gradlew missing, downloading..."
-            curl -fsSL -o gradlew \
-              "https://raw.githubusercontent.com/gradle/gradle/v${GRADLE_VERSION}/gradlew"
-          fi
-          chmod +x gradlew
-          ls -la gradlew gradle/wrapper/ || true
-
       - name: Verify Gradle
-        run: ./gradlew --version
+        run: gradle --version
 
       - name: Clean build cache
-        run: ./gradlew clean --no-daemon
+        run: gradle clean --no-daemon
 
       - name: Build Debug APK
         if: ${{ github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == 'both' || github.event.inputs.build_type == '' }}
         run: |
-          ./gradlew :app:assembleDebug \
+          gradle :app:assembleDebug \
             --no-daemon \
             --stacktrace \
             --info \
@@ -106,7 +84,7 @@ jobs:
       - name: Build Release APK (unsigned)
         if: ${{ github.event.inputs.build_type == 'release' || github.event.inputs.build_type == 'both' }}
         run: |
-          ./gradlew :app:assembleRelease \
+          gradle :app:assembleRelease \
             --no-daemon \
             --stacktrace
 
