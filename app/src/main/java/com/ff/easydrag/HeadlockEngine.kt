@@ -5,11 +5,6 @@ import android.os.Handler
 import android.os.Looper
 import kotlin.random.Random
 
-/**
- * Headlock engine v2: lock ke musuh via screen capture + deteksi.
- * 70% head, 30% body — shaper di AimEngine.
- * Interval random 1500-2500ms untuk kurangi pola.
- */
 class HeadlockEngine(private val service: DragService) {
 
     companion object {
@@ -51,7 +46,6 @@ class HeadlockEngine(private val service: DragService) {
         runnable = object : Runnable {
             override fun run() {
                 if (!running) return
-                // Frame-driven: onFrame yang trigger aim, bukan tick
                 handler.postDelayed(this, Random.nextLong(INTERVAL_MIN_MS, INTERVAL_MAX_MS))
             }
         }
@@ -63,7 +57,6 @@ class HeadlockEngine(private val service: DragService) {
         if (!ShizukuHelper.isReady()) return
         if (!DragStateManager.isEnabled(service.applicationContext)) return
 
-        // Throttle: proses tiap 3 frame (~5fps di capture 15fps)
         frameCount++
         if (frameCount % 3 != 0) return
 
