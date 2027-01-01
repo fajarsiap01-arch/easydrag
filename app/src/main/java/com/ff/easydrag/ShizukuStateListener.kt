@@ -17,28 +17,40 @@ object ShizukuStateListener {
     }
 
     fun register(cb: Callback) {
-        if (callbacks.isEmpty()) {
-            Shizuku.addBinderReceivedListener(binderReceived)
-            Shizuku.addBinderDeadListener(binderDead)
-            Shizuku.addRequestPermissionResultListener(permissionResult)
+        try {
+            if (callbacks.isEmpty()) {
+                Shizuku.addBinderReceivedListener(binderReceived)
+                Shizuku.addBinderDeadListener(binderDead)
+                Shizuku.addRequestPermissionResultListener(permissionResult)
+            }
+            callbacks.add(cb)
+            cb.onShizukuStateChanged(isActive())
+        } catch (t: Throwable) {
+            callbacks.add(cb)
+            try { cb.onShizukuStateChanged(false) } catch (_: Throwable) {}
         }
-        callbacks.add(cb)
-        cb.onShizukuStateChanged(isActive())
     }
 
     fun unregister(cb: Callback) {
-        callbacks.remove(cb)
-        if (callbacks.isEmpty()) {
-            Shizuku.removeBinderReceivedListener(binderReceived)
-            Shizuku.removeBinderDeadListener(binderDead)
-            Shizuku.removeRequestPermissionResultListener(permissionResult)
-        }
+        try {
+            callbacks.remove(cb)
+            if (callbacks.isEmpty()) {
+                Shizuku.removeBinderReceivedListener(binderReceived)
+                Shizuku.removeBinderDeadListener(binderDead)
+                Shizuku.removeRequestPermissionResultListener(permissionResult)
+            }
+        } catch (t: Throwable) {}
     }
 
-    fun isActive(): Boolean =
+    fun isActive(): Boolean = try {
         ShizukuHelper.isAvailable() && ShizukuHelper.hasPermission()
+    } catch (t: Throwable) {
+        false
+    }
 
     private fun notifyAll(active: Boolean) {
-        callbacks.forEach { it.onShizukuStateChanged(active) }
+        try {
+            callbacks.forEach { it.onShizukuStateChanged(active) }
+        } catch (t: Throwable) {}
     }
 }
