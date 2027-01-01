@@ -1,7 +1,7 @@
 package com.ff.easydrag;
 
 interface IShizukuUserService {
-    int exec(String cmd);
-    String execOutput(String cmd);
+    int exec(String cmd) = 1;
+    String execOutput(String cmd) = 2;
     void destroy() = 16777114;
 }
