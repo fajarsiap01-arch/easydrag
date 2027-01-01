@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.widget.Button
 import android.widget.LinearLayout
@@ -20,82 +22,124 @@ class PermissionsActivity : AppCompatActivity() {
     private var tvAccessibility: TextView? = null
     private var tvNotification: TextView? = null
 
+    private val handler = Handler(Looper.getMainLooper())
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val scroll = ScrollView(this)
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 48, 48, 48)
-            setBackgroundColor(0xFF0D1F0D.toInt())
+        try {
+            val scroll = ScrollView(this)
+            val container = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(48, 48, 48, 48)
+                setBackgroundColor(0xFF0D1F0D.toInt())
+            }
+
+            container.addView(makeTitle("RCX", 32, 0xFF00FF41.toInt()))
+            container.addView(makeTitle("FF Easy Drag - Headlock Lock", 14, 0xFFB0B0B0.toInt()))
+
+            tvStatus = makeTitle("Aktifkan semua izin lalu tekan PROCEED", 14, 0xFFFFFFFF.toInt())
+            container.addView(tvStatus)
+
+            tvOverlay = makeStatusRow(container, "Overlay")
+            tvShizuku = makeStatusRow(container, "Shizuku")
+            tvAccessibility = makeStatusRow(container, "Accessibility")
+            tvNotification = makeStatusRow(container, "Notification")
+
+            container.addView(makeSectionTitle("1. Overlay"))
+            container.addView(makeActionButton("Grant Overlay Permission") {
+                try {
+                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")))
+                } catch (t: Throwable) {
+                    tvStatus?.text = "Gagal buka overlay settings"
+                }
+            })
+
+            container.addView(makeSectionTitle("2. Shizuku"))
+            container.addView(makeActionButton("Request Shizuku Permission") {
+                try {
+                    if (ShizukuHelper.isAvailable()) {
+                        ShizukuHelper.requestPermission()
+                    } else {
+                        tvStatus?.text = "Shizuku service tidak aktif"
+                    }
+                } catch (t: Throwable) {
+                    tvStatus?.text = "Shizuku error: ${t.message}"
+                }
+            })
+            container.addView(makeActionButton("Open Shizuku App") {
+                try {
+                    val launchIntent = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+                    if (launchIntent != null) {
+                        startActivity(launchIntent)
+                    } else {
+                        tvStatus?.text = "Shizuku app tidak terinstall"
+                    }
+                } catch (t: Throwable) {
+                    tvStatus?.text = "Gagal buka Shizuku"
+                }
+            })
+
+            container.addView(makeSectionTitle("3. Accessibility Service"))
+            container.addView(makeActionButton("Open Accessibility Settings") {
+                try {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                } catch (t: Throwable) {
+                    tvStatus?.text = "Gagal buka accessibility settings"
+                }
+            })
+
+            container.addView(makeSectionTitle("4. Notification (Android 13+)"))
+            container.addView(makeActionButton("Request Notification Permission") {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        requestPermissions(
+                            arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1002)
+                    } else {
+                        tvStatus?.text = "Notification permission tidak perlu"
+                    }
+                } catch (t: Throwable) {
+                    tvStatus?.text = "Gagal request notif"
+                }
+            })
+
+            container.addView(makeActionButton("PROCEED →") {
+                try {
+                    if (!Settings.canDrawOverlays(this)) {
+                        tvStatus?.text = "Overlay permission wajib!"
+                        return@makeActionButton
+                    }
+                    if (!ShizukuHelper.isReady()) {
+                        tvStatus?.text = "Shizuku belum aktif. Headlock tidak akan jalan."
+                    } else {
+                        ShizukuHelper.bindService()
+                    }
+                    startActivity(Intent(this, MainActivity::class.java))
+                    startForegroundService(Intent(this, FloatingMenuService::class.java))
+                    finish()
+                } catch (t: Throwable) {
+                    tvStatus?.text = "Error: ${t.message}"
+                }
+            })
+
+            scroll.addView(container)
+            setContentView(scroll)
+        } catch (t: Throwable) {
+            val fallback = TextView(this).apply {
+                text = "RCX Error: ${t.message}\n\nCoba restart aplikasi."
+                setPadding(32, 32, 32, 32)
+                setTextColor(0xFFFFFFFF.toInt())
+            }
+            setContentView(fallback)
         }
 
-        container.addView(makeTitle("RCX", 32, 0xFF00FF41.toInt()))
-        container.addView(makeTitle("FF Easy Drag - Headlock Lock", 14, 0xFFB0B0B0.toInt()))
-
-        tvStatus = makeTitle("Aktifkan semua izin lalu tekan PROCEED", 14, 0xFFFFFFFF.toInt())
-        container.addView(tvStatus)
-
-        tvOverlay = makeStatusRow(container, "Overlay")
-        tvShizuku = makeStatusRow(container, "Shizuku")
-        tvAccessibility = makeStatusRow(container, "Accessibility")
-        tvNotification = makeStatusRow(container, "Notification")
-
-        container.addView(makeSectionTitle("1. Overlay"))
-        container.addView(makeActionButton("Grant Overlay Permission") {
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:$packageName")))
-        })
-
-        container.addView(makeSectionTitle("2. Shizuku"))
-        container.addView(makeActionButton("Request Shizuku Permission") {
-            if (ShizukuHelper.isAvailable()) {
-                ShizukuHelper.requestPermission()
-            } else {
-                tvStatus?.text = "Shizuku service tidak aktif"
-            }
-        })
-        container.addView(makeActionButton("Open Shizuku App") {
-            val launchIntent = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
-            if (launchIntent != null) {
-                startActivity(launchIntent)
-            } else {
-                tvStatus?.text = "Shizuku app tidak terinstall"
-            }
-        })
-
-        container.addView(makeSectionTitle("3. Accessibility Service"))
-        container.addView(makeActionButton("Open Accessibility Settings") {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        })
-
-        container.addView(makeSectionTitle("4. Notification (Android 13+)"))
-        container.addView(makeActionButton("Request Notification Permission") {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                requestPermissions(
-                    arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1002)
-            } else {
-                tvStatus?.text = "Notification permission tidak perlu"
-            }
-        })
-
-        container.addView(makeActionButton("PROCEED →") {
-            if (!Settings.canDrawOverlays(this)) {
-                tvStatus?.text = "Overlay permission wajib!"
-                return@makeActionButton
-            }
-            if (!ShizukuHelper.isReady()) {
-                tvStatus?.text = "Shizuku belum aktif. Headlock tidak akan jalan."
-            } else {
-                ShizukuHelper.bindService()
-            }
-            startActivity(Intent(this, MainActivity::class.java))
-            startForegroundService(Intent(this, FloatingMenuService::class.java))
-            finish()
-        })
-
-        scroll.addView(container)
-        setContentView(scroll)
+        handler.postDelayed({
+            try {
+                refreshStatus()
+                if (ShizukuHelper.isReady()) ShizukuHelper.bindService()
+            } catch (t: Throwable) {}
+        }, 500)
     }
 
     private fun makeTitle(text: String, size: Int, color: Int): TextView {
@@ -145,46 +189,67 @@ class PermissionsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        refreshStatus()
-        if (ShizukuHelper.isReady()) ShizukuHelper.bindService()
+        handler.postDelayed({
+            try {
+                refreshStatus()
+                if (ShizukuHelper.isReady()) ShizukuHelper.bindService()
+            } catch (t: Throwable) {}
+        }, 300)
     }
 
     override fun onRequestPermissionsResult(
         requestCode: Int, permissions: Array<out String>, grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        refreshStatus()
+        handler.postDelayed({
+            try { refreshStatus() } catch (_: Throwable) {}
+        }, 200)
     }
 
     private fun refreshStatus() {
-        val overlayOk = Settings.canDrawOverlays(this)
-        tvOverlay?.text = if (overlayOk) "AKTIF" else "BELUM"
-        tvOverlay?.setTextColor(if (overlayOk) 0xFF00FF41.toInt() else 0xFFE53935.toInt())
+        try {
+            val overlayOk = Settings.canDrawOverlays(this)
+            tvOverlay?.text = if (overlayOk) "AKTIF" else "BELUM"
+            tvOverlay?.setTextColor(if (overlayOk) 0xFF00FF41.toInt() else 0xFFE53935.toInt())
+        } catch (_: Throwable) {}
 
-        val shizukuOk = ShizukuHelper.isReady()
-        val shizukuLabel = when {
-            shizukuOk -> "AKTIF"
-            ShizukuHelper.isAvailable() -> "TERPASANG, izin belum"
-            else -> "TIDAK AKTIF"
+        try {
+            val shizukuOk = ShizukuHelper.isReady()
+            val shizukuLabel = when {
+                shizukuOk -> "AKTIF"
+                ShizukuHelper.isAvailable() -> "TERPASANG, izin belum"
+                else -> "TIDAK AKTIF"
+            }
+            tvShizuku?.text = shizukuLabel
+            tvShizuku?.setTextColor(if (shizukuOk) 0xFF00FF41.toInt() else 0xFFE53935.toInt())
+        } catch (_: Throwable) {
+            tvShizuku?.text = "ERROR"
+            tvShizuku?.setTextColor(0xFFE53935.toInt())
         }
-        tvShizuku?.text = shizukuLabel
-        tvShizuku?.setTextColor(if (shizukuOk) 0xFF00FF41.toInt() else 0xFFE53935.toInt())
 
-        val accessibilityOk = isAccessibilityServiceEnabled()
-        tvAccessibility?.text = if (accessibilityOk) "AKTIF" else "BELUM"
-        tvAccessibility?.setTextColor(
-            if (accessibilityOk) 0xFF00FF41.toInt() else 0xFFE53935.toInt())
+        try {
+            val accessibilityOk = isAccessibilityServiceEnabled()
+            tvAccessibility?.text = if (accessibilityOk) "AKTIF" else "BELUM"
+            tvAccessibility?.setTextColor(
+                if (accessibilityOk) 0xFF00FF41.toInt() else 0xFFE53935.toInt())
+        } catch (_: Throwable) {}
 
-        val notifOk = NotificationManagerCompat.from(this).areNotificationsEnabled()
-        tvNotification?.text = if (notifOk) "AKTIF" else "BELUM"
-        tvNotification?.setTextColor(
-            if (notifOk) 0xFF00FF41.toInt() else 0xFFE53935.toInt())
+        try {
+            val notifOk = NotificationManagerCompat.from(this).areNotificationsEnabled()
+            tvNotification?.text = if (notifOk) "AKTIF" else "BELUM"
+            tvNotification?.setTextColor(
+                if (notifOk) 0xFF00FF41.toInt() else 0xFFE53935.toInt())
+        } catch (_: Throwable) {}
     }
 
     private fun isAccessibilityServiceEnabled(): Boolean {
-        val expected = "$packageName/${DragService::class.java.name}"
-        val enabled = Settings.Secure.getString(
-            contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
-        return enabled.split(":").any { it.equals(expected, ignoreCase = true) }
+        return try {
+            val expected = "$packageName/${DragService::class.java.name}"
+            val enabled = Settings.Secure.getString(
+                contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+            enabled.split(":").any { it.equals(expected, ignoreCase = true) }
+        } catch (t: Throwable) {
+            false
+        }
     }
 }
