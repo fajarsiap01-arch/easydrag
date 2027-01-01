@@ -53,6 +53,18 @@ class FloatingMenuService : Service(), ShizukuStateListener.Callback {
 
     override fun onCreate() {
         super.onCreate()
+        val channelId = "floating_menu"
+        val manager = getSystemService(android.app.NotificationManager::class.java)
+        manager.createNotificationChannel(android.app.NotificationChannel(
+            channelId, "Floating menu", android.app.NotificationManager.IMPORTANCE_LOW
+        ))
+        val notification = android.app.Notification.Builder(this, channelId)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("FF Easy Drag")
+            .setContentText("Floating menu aktif")
+            .setOngoing(true)
+            .build()
+        startForeground(1, notification)
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         buildOverlay()
         ShizukuStateListener.register(this)
