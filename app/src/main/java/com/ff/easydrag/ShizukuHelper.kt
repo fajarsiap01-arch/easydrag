@@ -19,10 +19,14 @@ object ShizukuHelper {
 
     private val serviceListener = object : ServiceConnection {
         override fun onServiceConnected(componentName: ComponentName?, binder: IBinder?) {
-            val svc = if (binder != null && binder.pingBinder()) {
-                IShizukuUserService.Stub.asInterface(binder)
-            } else null
-            setService(svc)
+            try {
+                val svc = if (binder != null && binder.pingBinder()) {
+                    IShizukuUserService.Stub.asInterface(binder)
+                } else null
+                setService(svc)
+            } catch (t: Throwable) {
+                setService(null)
+            }
         }
         override fun onServiceDisconnected(componentName: ComponentName?) { setService(null) }
     }
@@ -32,26 +36,42 @@ object ShizukuHelper {
         serviceBound = svc != null
     }
 
-    fun isAvailable(): Boolean = try { Shizuku.pingBinder() } catch (t: Throwable) { false }
+    fun isAvailable(): Boolean = try {
+        Shizuku.pingBinder()
+    } catch (t: Throwable) {
+        false
+    }
+
     fun hasPermission(): Boolean = try {
         Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-    } catch (t: Throwable) { false }
+    } catch (t: Throwable) {
+        false
+    }
+
     fun isReady(): Boolean = isAvailable() && hasPermission()
 
     fun requestPermission() {
-        if (isAvailable() && !hasPermission()) Shizuku.requestPermission(REQUEST_CODE)
+        try {
+            if (isAvailable() && !hasPermission()) Shizuku.requestPermission(REQUEST_CODE)
+        } catch (t: Throwable) {}
     }
 
     fun bindService() {
-        if (serviceBound || !isReady()) return
-        try { Shizuku.bindUserService(userServiceArgs, serviceListener) } catch (t: Throwable) {}
+        try {
+            if (serviceBound || !isReady()) return
+            Shizuku.bindUserService(userServiceArgs, serviceListener)
+        } catch (t: Throwable) {}
     }
 
     fun runShell(cmd: String): Boolean {
         if (!isReady()) return false
         val svc = userService
         if (svc != null && serviceBound) {
-            return try { svc.exec(cmd) == 0 } catch (t: Throwable) { false }
+            return try {
+                svc.exec(cmd) == 0
+            } catch (t: Throwable) {
+                false
+            }
         }
         return tryRish(cmd).first
     }
@@ -60,7 +80,11 @@ object ShizukuHelper {
         if (!isReady()) return ""
         val svc = userService
         if (svc != null && serviceBound) {
-            return try { svc.execOutput(cmd) ?: "" } catch (t: Throwable) { "" }
+            return try {
+                svc.execOutput(cmd) ?: ""
+            } catch (t: Throwable) {
+                ""
+            }
         }
         return tryRish(cmd).second
     }
@@ -72,7 +96,9 @@ object ShizukuHelper {
                 val out = p.inputStream.bufferedReader().readText()
                 p.waitFor()
                 if (p.exitValue() == 0) return Pair(true, out)
-            } catch (t: Throwable) { continue }
+            } catch (t: Throwable) {
+                continue
+            }
         }
         return Pair(false, "")
     }
