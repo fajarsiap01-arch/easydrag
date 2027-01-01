@@ -37,7 +37,7 @@ class PermissionsActivity : AppCompatActivity() {
             setPadding(0, 0, 0, 8)
         })
         container.addView(TextView(this).apply {
-            text = "FF Easy Drag - Headlock 50/50"
+            text = "FF Easy Drag - Headlock Lock"
             textSize = 14f
             setTextColor(0xFFB0B0B0.toInt())
             setPadding(0, 0, 0, 16)
@@ -168,24 +168,24 @@ class PermissionsActivity : AppCompatActivity() {
 
     private fun refreshStatus() {
         val overlayOk = Settings.canDrawOverlays(this)
-        overlayStatus.text = if (overlayOk) "AKTIF ✓" else "BELUM"
+        overlayStatus.text = if (overlayOk) "AKTIF" else "BELUM"
         overlayStatus.setTextColor(if (overlayOk) 0xFF00FF41.toInt() else 0xFFE53935.toInt())
 
         val shizukuOk = ShizukuHelper.isReady()
         shizukuStatus.text = when {
-            shizukuOk -> "AKTIF ✓"
+            shizukuOk -> "AKTIF"
             ShizukuHelper.isAvailable() -> "TERPASANG, izin belum"
             else -> "TIDAK AKTIF"
         }
         shizukuStatus.setTextColor(if (shizukuOk) 0xFF00FF41.toInt() else 0xFFE53935.toInt())
 
         val accessibilityOk = isAccessibilityServiceEnabled()
-        accessibilityStatus.text = if (accessibilityOk) "AKTIF ✓" else "BELUM"
+        accessibilityStatus.text = if (accessibilityOk) "AKTIF" else "BELUM"
         accessibilityStatus.setTextColor(
             if (accessibilityOk) 0xFF00FF41.toInt() else 0xFFE53935.toInt())
 
         val notifOk = NotificationManagerCompat.from(this).areNotificationsEnabled()
-        notificationStatus.text = if (notifOk) "AKTIF ✓" else "BELUM"
+        notificationStatus.text = if (notifOk) "AKTIF" else "BELUM"
         notificationStatus.setTextColor(
             if (notifOk) 0xFF00FF41.toInt() else 0xFFE53935.toInt())
     }
