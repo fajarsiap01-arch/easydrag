@@ -14,11 +14,11 @@ import androidx.core.app.NotificationManagerCompat
 
 class PermissionsActivity : AppCompatActivity() {
 
-    private var status: TextView? = null
-    private var overlayStatus: TextView? = null
-    private var shizukuStatus: TextView? = null
-    private var accessibilityStatus: TextView? = null
-    private var notificationStatus: TextView? = null
+    private var statusView: TextView? = null
+    private var overlayStatusView: TextView? = null
+    private var shizukuStatusView: TextView? = null
+    private var accessibilityStatusView: TextView? = null
+    private var notificationStatusView: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,18 +43,19 @@ class PermissionsActivity : AppCompatActivity() {
             setPadding(0, 0, 0, 16)
         })
 
-        status = TextView(this).apply {
+        val statusTv = TextView(this).apply {
             text = "Aktifkan semua izin lalu tekan PROCEED"
             textSize = 14f
             setTextColor(0xFFFFFFFF.toInt())
             setPadding(0, 8, 0, 24)
         }
-        status?.let { container.addView(it) }
+        statusView = statusTv
+        container.addView(statusTv)
 
-        overlayStatus = createStatusRow(container, "Overlay")
-        shizukuStatus = createStatusRow(container, "Shizuku")
-        accessibilityStatus = createStatusRow(container, "Accessibility")
-        notificationStatus = createStatusRow(container, "Notification")
+        overlayStatusView = createStatusRow(container, "Overlay")
+        shizukuStatusView = createStatusRow(container, "Shizuku")
+        accessibilityStatusView = createStatusRow(container, "Accessibility")
+        notificationStatusView = createStatusRow(container, "Notification")
 
         container.addView(createTitle("1. Overlay"))
         container.addView(Button(this).apply {
@@ -70,7 +71,7 @@ class PermissionsActivity : AppCompatActivity() {
             text = "Request Shizuku Permission"
             setOnClickListener {
                 if (ShizukuHelper.isAvailable()) ShizukuHelper.requestPermission()
-                else status?.text = "Shizuku service tidak aktif"
+                else statusView?.text = "Shizuku service tidak aktif"
             }
         })
         container.addView(Button(this).apply {
@@ -78,7 +79,7 @@ class PermissionsActivity : AppCompatActivity() {
             setOnClickListener {
                 val launchIntent = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
                 if (launchIntent != null) startActivity(launchIntent)
-                else status?.text = "Shizuku app tidak terinstall"
+                else statusView?.text = "Shizuku app tidak terinstall"
             }
         })
 
@@ -98,7 +99,7 @@ class PermissionsActivity : AppCompatActivity() {
                     requestPermissions(
                         arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1002)
                 } else {
-                    status?.text = "Notification permission tidak perlu"
+                    statusView?.text = "Notification permission tidak perlu"
                 }
             }
         })
@@ -109,11 +110,11 @@ class PermissionsActivity : AppCompatActivity() {
             setBackgroundColor(0xFF00FF41.toInt())
             setOnClickListener {
                 if (!Settings.canDrawOverlays(this@PermissionsActivity)) {
-                    status?.text = "Overlay permission wajib!"
+                    statusView?.text = "Overlay permission wajib!"
                     return@setOnClickListener
                 }
                 if (!ShizukuHelper.isReady()) {
-                    status?.text = "Shizuku belum aktif. Headlock tidak akan jalan."
+                    statusView?.text = "Shizuku belum aktif. Headlock tidak akan jalan."
                 } else {
                     ShizukuHelper.bindService()
                 }
@@ -168,27 +169,27 @@ class PermissionsActivity : AppCompatActivity() {
 
     private fun refreshStatus() {
         val overlayOk = Settings.canDrawOverlays(this)
-        overlayStatus?.text = if (overlayOk) "AKTIF" else "BELUM"
-        overlayStatus?.setTextColor(
+        overlayStatusView?.text = if (overlayOk) "AKTIF" else "BELUM"
+        overlayStatusView?.setTextColor(
             if (overlayOk) 0xFF00FF41.toInt() else 0xFFE53935.toInt())
 
         val shizukuOk = ShizukuHelper.isReady()
-        shizukuStatus?.text = when {
+        shizukuStatusView?.text = when {
             shizukuOk -> "AKTIF"
             ShizukuHelper.isAvailable() -> "TERPASANG, izin belum"
             else -> "TIDAK AKTIF"
         }
-        shizukuStatus?.setTextColor(
+        shizukuStatusView?.setTextColor(
             if (shizukuOk) 0xFF00FF41.toInt() else 0xFFE53935.toInt())
 
         val accessibilityOk = isAccessibilityServiceEnabled()
-        accessibilityStatus?.text = if (accessibilityOk) "AKTIF" else "BELUM"
-        accessibilityStatus?.setTextColor(
+        accessibilityStatusView?.text = if (accessibilityOk) "AKTIF" else "BELUM"
+        accessibilityStatusView?.setTextColor(
             if (accessibilityOk) 0xFF00FF41.toInt() else 0xFFE53935.toInt())
 
         val notifOk = NotificationManagerCompat.from(this).areNotificationsEnabled()
-        notificationStatus?.text = if (notifOk) "AKTIF" else "BELUM"
-        notificationStatus?.setTextColor(
+        notificationStatusView?.text = if (notifOk) "AKTIF" else "BELUM"
+        notificationStatusView?.setTextColor(
             if (notifOk) 0xFF00FF41.toInt() else 0xFFE53935.toInt())
     }
 
