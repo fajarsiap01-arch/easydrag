@@ -1,7 +1,5 @@
 package com.ff.easydrag
 
-import android.os.RemoteException
-
 class ShizukuUserService : IShizukuUserService.Stub() {
 
     override fun exec(cmd: String): Int {
