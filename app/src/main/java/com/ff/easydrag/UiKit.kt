@@ -8,13 +8,13 @@ import android.view.Gravity
 import android.widget.*
 
 object UiKit {
-    val bg = 0xff101018.toInt()
-    val surface = 0xff1d1c2a.toInt()
-    val accent = 0xffa875ff.toInt()
-    val muted = 0xffb5b2c5.toInt()
+    val bg = 0xff100c19.toInt()
+    val surface = 0xff211a30.toInt()
+    val accent = 0xffbd96ff.toInt()
+    val muted = 0xffc0b8d0.toInt()
     fun dp(c: Context, n: Int) = (n * c.resources.displayMetrics.density + .5f).toInt()
     fun shape(c: Context, color: Int, radius: Int = 18) = GradientDrawable().apply {
-        setColor(color); cornerRadius = dp(c, radius).toFloat()
+        setColor(color); cornerRadius = dp(c, radius).toFloat(); setStroke(dp(c, 1), 0xff413451.toInt())
     }
     fun label(c: Context, s: String, size: Float, color: Int = Color.WHITE, bold: Boolean = false) = TextView(c).apply {
         text = s; textSize = size; setTextColor(color)
@@ -29,6 +29,6 @@ object UiKit {
     fun action(c: Context, title: String, primary: Boolean = true, click: () -> Unit) = Button(c).apply {
         text = title; isAllCaps = false; textSize = 15f; setTextColor(if (primary) bg else Color.WHITE)
         backgroundTintList = null; background = shape(c, if (primary) accent else 0xff353347.toInt(), 14)
-        minHeight = dp(c,48); setOnClickListener { click() }
+        minHeight = dp(c,48); elevation = dp(c, 2).toFloat(); setOnClickListener { click() }
     }
 }
