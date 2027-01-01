@@ -45,13 +45,13 @@ class PermissionsActivity : AppCompatActivity() {
         }
         container.addView(status)
 
-        // Status bar per izin
         overlayStatus = createStatusRow(container, "Overlay")
         shizukuStatus = createStatusRow(container, "Shizuku")
         accessibilityStatus = createStatusRow(container, "Accessibility")
         notificationStatus = createStatusRow(container, "Notification")
 
         container.addView(createSpacer())
+
         container.addView(createTitle("1. Overlay"))
         container.addView(Button(this).apply {
             text = "Grant Overlay Permission"
@@ -63,8 +63,7 @@ class PermissionsActivity : AppCompatActivity() {
 
         container.addView(createTitle("2. Shizuku"))
         container.addView(TextView(this).apply {
-            text = "Pastikan Shizuku app terinstall & service aktif via ADB/root. " +
-                   "Lalu tekan tombol di bawah untuk request izin."
+            text = "Pastikan Shizuku app terinstall & service aktif. Lalu request izin."
             textSize = 12f
             setTextColor(0xFFB0B0B0.toInt())
             setPadding(0, 4, 0, 8)
@@ -112,6 +111,7 @@ class PermissionsActivity : AppCompatActivity() {
         })
 
         container.addView(createSpacer())
+
         container.addView(Button(this).apply {
             text = "PROCEED →"
             setTextColor(0xFFFFFFFF.toInt())
@@ -127,7 +127,6 @@ class PermissionsActivity : AppCompatActivity() {
                 if (!shizukuOk) {
                     status.text = "Shizuku belum aktif. Easy Drag tidak akan jalan."
                 } else {
-                    // Bind UserService
                     ShizukuHelper.bindService()
                 }
 
@@ -137,15 +136,6 @@ class PermissionsActivity : AppCompatActivity() {
                 )
                 finish()
             }
-        })
-
-        container.addView(createSpacer())
-        container.addView(TextView(this).apply {
-            text = "Shizuku mode: ${if (ShizukuHelper.isReady()) "AKTIF" else "TIDAK AKTIF"}"
-            textSize = 12f
-            setTextColor(if (ShizukuHelper.isReady()) 0xFF4CAF50.toInt()
-                          else 0xFFE53935.toInt())
-            setPadding(0, 8, 0, 8)
         })
 
         scroll.addView(container)
@@ -203,12 +193,11 @@ class PermissionsActivity : AppCompatActivity() {
     }
 
     private fun refreshStatus() {
-        // Overlay
         val overlayOk = Settings.canDrawOverlays(this)
         overlayStatus.text = if (overlayOk) "AKTIF ✓" else "BELUM"
-        overlayStatus.setTextColor(if (overlayOk) 0xFF4CAF50.toInt() else 0xFFE53935.toInt())
+        overlayStatus.setTextColor(
+            if (overlayOk) 0xFF4CAF50.toInt() else 0xFFE53935.toInt())
 
-        // Shizuku
         val shizukuOk = ShizukuHelper.isReady()
         shizukuStatus.text = when {
             shizukuOk -> "AKTIF ✓"
@@ -218,13 +207,11 @@ class PermissionsActivity : AppCompatActivity() {
         shizukuStatus.setTextColor(
             if (shizukuOk) 0xFF4CAF50.toInt() else 0xFFE53935.toInt())
 
-        // Accessibility
         val accessibilityOk = isAccessibilityServiceEnabled()
         accessibilityStatus.text = if (accessibilityOk) "AKTIF ✓" else "BELUM"
         accessibilityStatus.setTextColor(
             if (accessibilityOk) 0xFF4CAF50.toInt() else 0xFFE53935.toInt())
 
-        // Notification
         val notifOk = NotificationManagerCompat.from(this).areNotificationsEnabled()
         notificationStatus.text = if (notifOk) "AKTIF ✓" else "BELUM"
         notificationStatus.setTextColor(
