@@ -163,7 +163,7 @@ class PermissionsActivity : AppCompatActivity() {
 
     private fun createTitle(text: String): TextView {
         return TextView(this).apply {
-            text = text
+            this.text = text
             textSize = 16f
             setTextColor(0xFF9C27B0.toInt())
             setPadding(0, 24, 0, 8)
