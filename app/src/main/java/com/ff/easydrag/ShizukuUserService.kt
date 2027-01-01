@@ -1,6 +1,5 @@
 package com.ff.easydrag
 
-import android.os.IBinder
 import android.os.RemoteException
 
 class ShizukuUserService : IShizukuUserService.Stub() {
