@@ -1,6 +1,5 @@
 package com.ff.easydrag
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.app.Service
 import android.content.BroadcastReceiver
@@ -27,7 +26,8 @@ class FloatingMenuService : Service(), ShizukuStateListener.Callback {
 
     companion object {
         const val ACTION_GAME_LAUNCHED = "com.ff.easydrag.GAME_LAUNCHED"
-        private const val REQ_CAPTURE = 2001
+        @Volatile
+        var instance: FloatingMenuService? = null
     }
 
     private lateinit var windowManager: WindowManager
@@ -56,6 +56,7 @@ class FloatingMenuService : Service(), ShizukuStateListener.Callback {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         buildOverlay()
         ShizukuStateListener.register(this)
@@ -73,6 +74,7 @@ class FloatingMenuService : Service(), ShizukuStateListener.Callback {
         if (::rootView.isInitialized) {
             try { windowManager.removeView(rootView) } catch (_: Throwable) {}
         }
+        instance = null
         super.onDestroy()
     }
 
@@ -114,7 +116,7 @@ class FloatingMenuService : Service(), ShizukuStateListener.Callback {
         captureStatusText.text = if (captureOn) "Capture: AKTIF" else "Capture: OFF"
         captureStatusText.setTextColor(
             if (captureOn) 0xFF00FF41.toInt() else 0xFF9E9E9E.toInt())
-        infoText.text = "Head: $ratio% | Body: ${100 - ratio}% | Capture: ${if (captureOn) "ON" else "OFF"}"
+        infoText.text = "Head: $ratio% | Body: ${100 - ratio}%"
     }
 
     private fun startHeadlock() {
@@ -159,7 +161,7 @@ class FloatingMenuService : Service(), ShizukuStateListener.Callback {
         statusRow.addView(statusText)
 
         infoText = TextView(this).apply {
-            text = "Head: 70% | Body: 30% | Capture: OFF"
+            text = "Head: 70% | Body: 30%"
             textSize = 11f
             setTextColor(0xFFB0B0B0.toInt())
             setPadding(0, 0, 0, 4)
@@ -191,7 +193,7 @@ class FloatingMenuService : Service(), ShizukuStateListener.Callback {
             requestScreenCapture()
         }
 
-        val headlockBtn = makeButton("Headlock Lock: OFF") {
+        headlockToggle = makeButton("Headlock Lock: OFF") {
             if (!ShizukuHelper.isReady()) {
                 toast("Shizuku tidak aktif!")
                 return@makeButton
@@ -202,7 +204,6 @@ class FloatingMenuService : Service(), ShizukuStateListener.Callback {
                 startHeadlock()
             }
         }
-        headlockToggle = headlockBtn
 
         ratioBtn = makeButton("Head: 70% / Body: 30%") {
             if (!ShizukuHelper.isReady()) {
@@ -276,7 +277,7 @@ class FloatingMenuService : Service(), ShizukuStateListener.Callback {
         }
 
         panel.addView(captureBtn)
-        panel.addView(headlockBtn)
+        panel.addView(headlockToggle)
         panel.addView(ratioBtn)
         panel.addView(setHeadBtn)
         panel.addView(setBodyBtn)
@@ -359,7 +360,6 @@ class FloatingMenuService : Service(), ShizukuStateListener.Callback {
         startActivity(activityIntent)
     }
 
-    /** Dipanggil CapturePermissionActivity setelah user grant */
     fun onCaptureGranted(resultCode: Int, data: Intent?) {
         if (data == null) {
             toast("Capture permission ditolak")
