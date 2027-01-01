@@ -1,6 +1,7 @@
 package com.ff.easydrag
 
 import android.content.ComponentName
+import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.IBinder
 import rikka.shizuku.Shizuku
@@ -9,9 +10,11 @@ object ShizukuHelper {
 
     private const val REQUEST_CODE = 1001
 
-    // UserService binder — di-bind sekali, dipakai untuk semua shell command
+    @Volatile
     private var userService: IShizukuUserService? = null
-    private var serviceBound = false
+
+    @Volatile
+    private var serviceBound: Boolean = false
 
     private val userServiceArgs = Shizuku.UserServiceArgs(
         ComponentName("com.ff.easydrag", ShizukuUserService::class.java.name)
@@ -21,18 +24,22 @@ object ShizukuHelper {
         .debuggable(false)
         .version(1)
 
-    private val serviceListener = object : Shizuku.ServiceListener {
+    private val serviceListener = object : ServiceConnection {
         override fun onServiceConnected(componentName: ComponentName?, binder: IBinder?) {
-            userService = if (binder != null && binder.pingBinder()) {
+            val svc = if (binder != null && binder.pingBinder()) {
                 IShizukuUserService.Stub.asInterface(binder)
             } else null
-            serviceBound = userService != null
+            setService(svc)
         }
 
         override fun onServiceDisconnected(componentName: ComponentName?) {
-            userService = null
-            serviceBound = false
+            setService(null)
         }
+    }
+
+    private fun setService(svc: IShizukuUserService?) {
+        userService = svc
+        serviceBound = svc != null
     }
 
     fun isAvailable(): Boolean = try {
@@ -55,27 +62,18 @@ object ShizukuHelper {
         }
     }
 
-    /**
-     * Bind UserService. Panggil sekali setelah Shizuku ready.
-     * Setelah bound, runShell() bisa dipakai.
-     */
     fun bindService() {
         if (serviceBound || !isReady()) return
         try {
             Shizuku.bindUserService(userServiceArgs, serviceListener)
         } catch (t: Throwable) {
-            // bind gagal — runShell akan fallback ke rish
+            // fallback ke rish jika bind gagal
         }
     }
 
-    /**
-     * Jalankan shell command dengan uid 2000.
-     * Prioritas: UserService → rish fallback.
-     */
     fun runShell(cmd: String): Boolean {
         if (!isReady()) return false
 
-        // Prioritas 1: UserService (AIDL)
         val svc = userService
         if (svc != null && serviceBound) {
             return try {
@@ -85,13 +83,9 @@ object ShizukuHelper {
             }
         }
 
-        // Prioritas 2: rish executable
         return tryRish(cmd).first
     }
 
-    /**
-     * Jalankan shell command dan ambil output stdout.
-     */
     fun runShellOutput(cmd: String): String {
         if (!isReady()) return ""
 
@@ -107,9 +101,6 @@ object ShizukuHelper {
         return tryRish(cmd).second
     }
 
-    /**
-     * Fallback via rish executable. Coba beberapa path umum.
-     */
     private fun tryRish(cmd: String): Pair<Boolean, String> {
         val rishPaths = listOf(
             "/data/local/tmp/rish",
@@ -135,10 +126,6 @@ object ShizukuHelper {
 
     // ============ DRAG INJECTION ============
 
-    /**
-     * Burst drag: satu DOWN→MOVE×steps→UP dengan overshoot factor.
-     * Koordinat sudah piksel aktual.
-     */
     fun injectBurstDrag(
         startX: Int, startY: Int,
         endX: Int, endY: Int,
@@ -161,9 +148,6 @@ object ShizukuHelper {
         return runShell(sb.toString())
     }
 
-    /**
-     * Multi-stroke: N swipe berturut dalam satu perintah.
-     */
     fun injectMultiStroke(
         startX: Int, startY: Int,
         endX: Int, endY: Int,
@@ -180,9 +164,6 @@ object ShizukuHelper {
         return runShell(sb.toString())
     }
 
-    /**
-     * Headshot flick: swipe cepat ke target lalu balik.
-     */
     fun injectHeadshotFlick(
         centerX: Int, centerY: Int,
         deltaX: Int, deltaY: Int,
