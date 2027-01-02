@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="rcx_green_primary">#00FF41</color>
-    <color name="rcx_green_dark">#0D1F0D</color>
-    <color name="rcx_green_mid">#1A3D1A</color>
-    <color name="rcx_black">#000000</color>
-    <color name="rcx_gray_text">#B0B0B0</color>
-    <color name="rcx_red">#E53935</color>
-</resources>
